@@ -32,6 +32,20 @@ const ARCHIVOS = ['index.html', 'app.js', 'styles.css', 'assets.js', 'config-nub
     html = html.replace(url, 'vendor/' + nombre);
     console.log('  librería local:', nombre);
   }
+  // Copia local del programa: el respaldo más reciente de backup/ (con fotos
+  // incluidas si existe esa versión). backup/ no está en git: tiene datos personales.
+  const dirBackup = path.join(RAIZ, 'backup');
+  const respaldos = fs.existsSync(dirBackup)
+    ? fs.readdirSync(dirBackup).filter(f => /^respaldo_.*\.json$/.test(f)).sort()
+    : [];
+  const elegido = respaldos.filter(f => f.includes('con-fotos')).pop() || respaldos.pop();
+  if (elegido) {
+    fs.copyFileSync(path.join(dirBackup, elegido), path.join(DEST, 'respaldo-inicial.json'));
+    console.log('  copia local incluida:', elegido);
+  } else {
+    console.log('  (sin respaldo en backup/: la copia local empezará vacía)');
+  }
+
   // Archivos que solo existen en la carpeta de desarrollo (modo local antiguo)
   html = html.replace(/\s*<script src="(fotos|datos|planillas_extra)\.js"><\/script>/g, '');
   fs.writeFileSync(path.join(DEST, 'index.html'), html);

@@ -89,7 +89,17 @@ if (!app.requestSingleInstanceLock()) {
     const w = BrowserWindow.getAllWindows()[0];
     if (w) { if (w.isMinimized()) w.restore(); w.focus(); }
   });
-  app.whenReady().then(() => { registrarProtocolo(); crearVentana(); });
+  app.whenReady().then(() => {
+    registrarProtocolo();
+    // Solo para pruebas automáticas: guarda las descargas sin preguntar.
+    // Normalmente Windows muestra "Guardar como" para elegir dónde guardar.
+    if (process.env.CFNJ_DESCARGAS) {
+      require('electron').session.defaultSession.on('will-download', (_e, item) => {
+        item.setSavePath(path.join(process.env.CFNJ_DESCARGAS, item.getFilename()));
+      });
+    }
+    crearVentana();
+  });
 }
 
 app.on('window-all-closed', () => {

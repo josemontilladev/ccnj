@@ -29,6 +29,19 @@ equipos) vive dentro de la app, en la sección **Historial**.
 - **Registrar** explica el proceso en tres pasos.
 - En el Historial, los cambios hechos por cargas automáticas aparecen como
   "Ajuste automático".
+- **Programa de escritorio (Windows)** con Electron: misma app y misma base en
+  la nube, más una **copia local** sin internet ni usuario (botón en el inicio de
+  sesión) que carga sola un respaldo incluido y no toca los datos reales.
+- Ficha: si la persona no tiene foto, el botón dice "Subir foto" y abre el
+  editor con la imagen elegida.
+
+### Corregido
+- El editor de fotos abierto desde la ficha quedaba detrás de ella y no se
+  podía guardar.
+- Al restaurar un respaldo en modo local se perdían equipos (varios recibían
+  el mismo identificador).
+
+### Cambiado (continuación)
 - Si ocurre un error inesperado se muestra un aviso amable con botón para
   recargar, en lugar del texto técnico en rojo.
 

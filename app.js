@@ -37,7 +37,7 @@ function loadSettings() {
 
 function hasAI() {
   // En la nube (publicado en Vercel) la lectura la hace el servidor /api/extract
-  if (window.CONFIG_NUBE && location.protocol !== 'file:') return true;
+  if (sb && location.protocol !== 'file:') return true; // con sesión en la nube (no en la copia local)
   return !!(loadedKey());
 }
 function loadedKey() { return settings.apiKey || settings.geminiKey || settings.openrouterKey || settings.groqKey; }
@@ -136,6 +136,11 @@ function resizeImage(src, maxDim, quality = 0.88) {
 const NUBE = new URLSearchParams(location.search).has('local')
   ? null
   : (window.CONFIG_NUBE || null);
+/* Programa de escritorio (Electron): se sirve con el protocolo app:// */
+const ES_ESCRITORIO = location.protocol === 'app:';
+/* En el programa de escritorio, la copia local (?local) usa su propia base,
+   separada de la copia de la nube: lo que se pruebe ahí no toca los datos reales */
+const COPIA_LOCAL_ESCRITORIO = ES_ESCRITORIO && !NUBE;
 const sb = (NUBE && window.supabase)
   ? window.supabase.createClient(NUBE.url, NUBE.anonKey)
   : null;
@@ -224,7 +229,7 @@ let OFFLINE = false;
 
 function openDB() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open('cfnj_membresia', 2);
+    const req = indexedDB.open(COPIA_LOCAL_ESCRITORIO ? 'cfnj_copia_local' : 'cfnj_membresia', 2);
     req.onupgradeneeded = (e) => {
       const d = e.target.result;
       if (!d.objectStoreNames.contains('miembros')) {
@@ -2113,6 +2118,9 @@ function openViewModal(m) {
   const lista = miembrosVisibles();
   const i = lista.findIndex(x => x.id === m.id);
   $('#viewPos').textContent = i >= 0 ? `${i + 1} de ${lista.length}` : '';
+  $('#btnViewFoto').innerHTML = m.foto
+    ? '<i data-lucide="crop"></i> Ajustar foto'
+    : '<i data-lucide="image-up"></i> Subir foto';
   $('#viewModal').classList.remove('hidden');
   refreshIcons();
   cargarHistorialMiembro(m.id);
@@ -2247,11 +2255,20 @@ $('#importFileInput').addEventListener('change', async (e) => {
   const f = e.target.files[0];
   if (!f) return;
   try {
-    const data = JSON.parse(await f.text());
+    await restaurarRespaldo(JSON.parse(await f.text()), true);
+  } catch (err) {
+    toast('No se pudo restaurar: ' + err.message, 'err');
+  }
+  e.target.value = '';
+});
+
+/* Restaura un respaldo .json (miembros y equipos) sin crear duplicados.
+   Con confirmar=false carga la copia inicial del programa de escritorio. */
+async function restaurarRespaldo(data, confirmar) {
+  {
     const list = data.miembros || data;
     if (!Array.isArray(list)) throw new Error('Formato inválido');
-    if (!confirm(`El respaldo tiene ${list.length} miembro(s).\n\nLos que ya existan (misma cédula, o mismo nombre y fecha de nacimiento) se actualizarán con los datos del respaldo; el resto se agregará como nuevos. No se crean duplicados.\n\n¿Continuar?`)) {
-      e.target.value = '';
+    if (confirmar && !confirm(`El respaldo tiene ${list.length} miembro(s).\n\nLos que ya existan (misma cédula, o mismo nombre y fecha de nacimiento) se actualizarán con los datos del respaldo; el resto se agregará como nuevos. No se crean duplicados.\n\n¿Continuar?`)) {
       return;
     }
     let nuevos = 0, actualizados = 0, errores = 0;
@@ -2302,11 +2319,8 @@ $('#importFileInput').addEventListener('change', async (e) => {
       `Restauración: ${nuevos} nuevo(s), ${actualizados} actualizado(s)` + (errores ? `, ${errores} con error` : '') + equiposMsg,
       errores ? 'err' : 'ok', 7000
     );
-  } catch (err) {
-    toast('No se pudo restaurar: ' + err.message, 'err');
   }
-  e.target.value = '';
-});
+}
 
 $('#btnExportCSV').addEventListener('click', () => {
   const headers = ['Nombres y apellidos','C.I.','Teléfono','Fecha de nacimiento','Lugar de nacimiento',
@@ -3235,7 +3249,7 @@ $('#btnDownloadPNG').addEventListener('click', () => downloadCarnetPNG(selectedM
    colaboradores. En la nube viven en la tabla "equipos"; en modo local
    (y como copia sin internet) en localStorage.
    ============================================================ */
-const EQUIPOS_KEY = 'cfnj_equipos';
+const EQUIPOS_KEY = COPIA_LOCAL_ESCRITORIO ? 'cfnj_equipos_copia_local' : 'cfnj_equipos';
 /* El id de la ficha siempre como número (datos cargados a mano pueden traerlo como texto) */
 function normalizarEquipo(eq) {
   eq.integrantes = (eq.integrantes || []).map(p => ({
@@ -3271,7 +3285,8 @@ async function guardarEquipo(eq) {
     if (error) throw new Error(esErrorRed(error) ? 'Se necesita conexión a internet para guardar equipos' : error.message);
     Object.assign(eq, normalizarEquipo(data));
   } else if (eq.id == null) {
-    eq.id = Date.now();
+    // Único aunque se creen varios en el mismo milisegundo (al restaurar un respaldo)
+    eq.id = Math.max(Date.now(), ...EQUIPOS.map(e => Number(e.id) + 1 || 0));
   }
   const i = EQUIPOS.findIndex(e => e.id === eq.id);
   if (i >= 0) EQUIPOS[i] = eq; else EQUIPOS.push(eq);
@@ -3797,7 +3812,20 @@ function pintarFormatoEditor() {
 /* opciones: { miembro } guarda directo en su ficha; { src, alGuardar } devuelve la foto (editor de miembro) */
 async function abrirEditorFoto({ miembro, src, alGuardar }) {
   const fuente = src || miembro?.foto;
-  if (!fuente) { toast('Este miembro no tiene foto: súbela primero', 'err'); return; }
+  if (!fuente) {
+    // Sin foto: elegir una imagen y abrir el editor con ella para encuadrarla
+    if (!miembro) { toast('Sube una foto primero', 'err'); return; }
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = async () => {
+      const f = inp.files[0];
+      if (!f) return;
+      try { abrirEditorFoto({ miembro, src: await resizeImage(f, 1200, 0.9), alGuardar }); }
+      catch (err) { toast('No se pudo abrir la imagen: ' + err.message, 'err'); }
+    };
+    inp.click();
+    return;
+  }
   try { fe.img = await cargarImagen(fuente); }
   catch (err) { toast('No se pudo abrir la foto para editarla', 'err'); return; }
   Object.assign(fe, { giro: 0, zoom: 1, dx: 0, dy: 0, aspecto: aspectoFormaFoto() });
@@ -4455,7 +4483,8 @@ function checkBackupReminder() {
   const last = Number(localStorage.getItem('cfnj_lastBackup') || 0);
   const snooze = Number(localStorage.getItem('cfnj_backupSnooze') || 0);
   const dias = (Date.now() - last) / 86400000;
-  const show = MEMBERS.length > 0 && dias > 7 && Date.now() > snooze;
+  // En la copia local del programa los datos vienen de un respaldo: no hace falta recordarlo
+  const show = !COPIA_LOCAL_ESCRITORIO && MEMBERS.length > 0 && dias > 7 && Date.now() > snooze;
   $('#backupBanner').classList.toggle('hidden', !show);
   if (show) {
     $('#backupMsg').textContent = last
@@ -4660,6 +4689,32 @@ function mostrarSkeleton() {
     </tr>`).join('');
 }
 
+/* Programa de escritorio, copia local: la primera vez (base vacía) carga el
+   respaldo que viene dentro del programa (respaldo-inicial.json) */
+async function cargarRespaldoIncluido() {
+  if (!COPIA_LOCAL_ESCRITORIO || MEMBERS.length || EQUIPOS.length) return;
+  try {
+    const r = await fetch('respaldo-inicial.json');
+    if (!r.ok) return;
+    toast('Cargando los datos de la copia local…', 'ok', 8000);
+    await restaurarRespaldo(await r.json(), false);
+  } catch (err) {
+    toast('No se pudo cargar la copia local: ' + err.message, 'err', 7000);
+  }
+}
+
+/* Botones para cambiar entre la nube y la copia local (solo en el programa de escritorio) */
+if (ES_ESCRITORIO) {
+  $('#btnModoLocal').classList.remove('hidden');
+  $('#btnModoLocal').addEventListener('click', () => { location.href = 'index.html?local'; });
+  if (COPIA_LOCAL_ESCRITORIO) {
+    $('#copiaLocalAviso').classList.remove('hidden');
+    $('#apiKeyWarning').innerHTML = '<i data-lucide="wifi-off"></i> En la copia local la lectura automática de planillas no está disponible ' +
+      '(necesita internet y la sesión en la nube). Usa <b>Llenar manualmente</b> para registrar a alguien.';
+    $('#btnVolverNube').addEventListener('click', () => { location.href = 'index.html'; });
+  }
+}
+
 /* Carga los datos y pinta la interfaz (tras iniciar sesión, en modo nube) */
 async function cargarApp() {
   // Pinta al instante con la copia local; si aún no existe, muestra el esqueleto
@@ -4680,6 +4735,7 @@ async function cargarApp() {
     toast('No se pudo cargar la base de datos: ' + err.message, 'err', 7000);
   }
   await importSeeds();
+  await cargarRespaldoIncluido();
   renderMembersTable();
   renderDashboard();
   updateModeloPicker();

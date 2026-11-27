@@ -68,6 +68,10 @@
       <button class="nav-item" id="btnAjustes">
         <span class="nav-ico"><i data-lucide="settings"></i></span> <span class="nav-txt">Ajustes</span>
       </button>
+      <div id="copiaLocalAviso" class="copia-local hidden">
+        <span><i data-lucide="hard-drive"></i> <b>Copia local</b><small>Los cambios no se suben a la nube</small></span>
+        <button class="btn-salir" id="btnVolverNube" title="Volver a la base de datos en la nube"><i data-lucide="cloud"></i> Nube</button>
+      </div>
       <div id="syncStatus" class="sync-status hidden"></div>
       <div id="userBox" class="user-box hidden">
         <span id="userEmail"></span>
@@ -886,6 +890,7 @@
     <div id="loginError" class="login-error hidden"></div>
     <button class="btn btn-primary" type="submit" id="btnLogin"><i data-lucide="log-in"></i> <span id="btnLoginLabel">Entrar</span></button>
     <button type="button" class="login-toggle" id="btnToggleRegistro">¿No tienes cuenta? <b>Créala aquí</b></button>
+    <button type="button" class="btn btn-ghost login-local hidden" id="btnModoLocal"><i data-lucide="hard-drive"></i> Abrir la copia local (sin internet)</button>
   </form>
 </div>
 
