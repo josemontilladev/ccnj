@@ -21,7 +21,21 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<script>window.addEventListener('error', function(e) { var d = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#c00;color:#fff;z-index:9999;padding:8px;font:13px monospace'; d.textContent = 'ERROR: ' + e.message + ' - ' + (e.filename || '').split('/').pop() + ':' + e.lineno; document.body.appendChild(d); });</script>
+<!-- Si algo falla, un aviso amable (el detalle técnico queda en la consola, para soporte) -->
+<script>window.addEventListener('error', function(e) {
+  if (!e.message || document.getElementById('avisoFallo')) return;
+  console.error('[CFNJ]', e.message, (e.filename || '').split('/').pop() + ':' + e.lineno);
+  var d = document.createElement('div'); d.id = 'avisoFallo';
+  d.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);max-width:92vw;background:#fff8d6;color:#5c4d00;border:1px solid #f3e39a;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:9999;padding:10px 16px;border-radius:12px;font:15px "Source Sans 3",sans-serif;display:flex;gap:12px;align-items:center';
+  d.innerHTML = '<span>Algo no salió como se esperaba. Si ves algo raro, recarga la página.</span>';
+  var b = document.createElement('button'); b.textContent = 'Recargar';
+  b.style.cssText = 'border:0;background:#005FB2;color:#fff;border-radius:8px;padding:6px 12px;font:inherit;font-weight:600;cursor:pointer';
+  b.onclick = function() { location.reload(); };
+  var x = document.createElement('button'); x.textContent = '✕'; x.setAttribute('aria-label', 'Cerrar');
+  x.style.cssText = 'border:0;background:none;color:inherit;font:inherit;cursor:pointer';
+  x.onclick = function() { d.remove(); };
+  d.appendChild(b); d.appendChild(x); document.body.appendChild(d);
+});</script>
 
 <div id="app">
 
@@ -32,34 +46,33 @@
     </div>
     <nav class="sidebar-nav">
       <button class="nav-item active" data-tab="inicio">
-        <span class="nav-ico"><i data-lucide="house"></i></span> Inicio
+        <span class="nav-ico"><i data-lucide="house"></i></span> <span class="nav-txt">Inicio</span>
       </button>
       <button class="nav-item" data-tab="registrar">
-        <span class="nav-ico"><i data-lucide="user-plus"></i></span> Registrar
+        <span class="nav-ico"><i data-lucide="user-plus"></i></span> <span class="nav-txt">Registrar</span>
       </button>
       <button class="nav-item" data-tab="miembros">
-        <span class="nav-ico"><i data-lucide="users"></i></span> Miembros
-      </button>
-      <button class="nav-item" data-tab="equipos">
-        <span class="nav-ico"><i data-lucide="wheat"></i></span> Equipos
+        <span class="nav-ico"><i data-lucide="users"></i></span> <span class="nav-txt">Miembros</span>
       </button>
       <button class="nav-item" data-tab="carnets">
-        <span class="nav-ico"><i data-lucide="id-card"></i></span> Carnets
+        <span class="nav-ico"><i data-lucide="id-card"></i></span> <span class="nav-txt">Carnets</span>
+      </button>
+      <button class="nav-item" data-tab="equipos">
+        <span class="nav-ico"><i data-lucide="wheat"></i></span> <span class="nav-txt">Equipos</span>
       </button>
       <button class="nav-item" data-tab="historial">
-        <span class="nav-ico"><i data-lucide="history"></i></span> Historial
+        <span class="nav-ico"><i data-lucide="history"></i></span> <span class="nav-txt">Historial</span>
       </button>
     </nav>
     <div class="sidebar-footer">
       <button class="nav-item" id="btnAjustes">
-        <span class="nav-ico"><i data-lucide="settings"></i></span> Ajustes
+        <span class="nav-ico"><i data-lucide="settings"></i></span> <span class="nav-txt">Ajustes</span>
       </button>
       <div id="syncStatus" class="sync-status hidden"></div>
       <div id="userBox" class="user-box hidden">
         <span id="userEmail"></span>
         <button class="btn-salir" id="btnSalir" title="Cerrar sesión"><i data-lucide="log-out"></i> Salir</button>
       </div>
-      <p class="sidebar-tag">¡Exaltando el nombre de <b>Jesucristo!</b></p>
     </div>
   </aside>
 
@@ -70,9 +83,13 @@
     <section class="tab active" id="tab-inicio">
       <header class="page-head">
         <div>
-          <h1>Sistema de Membresía</h1>
-          <p class="subtitle">Confraternidad Cristiana Nueva Jerusalén, <span id="anioInicio">2026</span></p>
+          <h1 id="saludo">Bienvenido</h1>
+          <p class="subtitle"><span id="fechaHoy"></span> · Membresía <span id="anioInicio">2026</span></p>
         </div>
+        <form class="buscar-rapido" id="buscarRapido" role="search">
+          <i data-lucide="search"></i>
+          <input type="search" id="buscarRapidoInput" placeholder="Buscar a una persona por nombre o cédula…" aria-label="Buscar a una persona">
+        </form>
       </header>
 
       <div id="backupBanner" class="backup-banner hidden">
@@ -96,22 +113,39 @@
           <span class="resumen-num" id="resumenAnio">2026</span>
         </div>
         <div class="resumen-cifras">
-          <div class="cifra"><b id="statTotal">0</b><span>miembros</span></div>
-          <div class="cifra"><b id="statActivos">0</b><span>activos</span></div>
+          <div class="cifra"><b id="statActivos">0</b><span>miembros activos</span></div>
+          <div class="cifra"><b id="statEquipos">0</b><span>en equipos de cosecha</span></div>
           <div class="cifra"><b id="statFuncion">0</b><span>con función</span></div>
           <div class="cifra"><b id="statMes">0</b><span>nuevos este mes</span></div>
         </div>
         <div class="resumen-carnets">
           <div class="resumen-carnets-txt">
-            <span><b id="statFoto">0</b> de <span id="statTotal2">0</span> listos para carnet</span>
+            <span><b id="statFoto">0</b> de <span id="statTotal2">0</span> tienen foto para su carnet</span>
             <span class="resumen-pct" id="statPct">0%</span>
           </div>
           <div class="barra-tri"><i id="barraFoto"></i></div>
         </div>
-        <div class="resumen-acciones">
-          <button class="btn btn-primary" data-goto="registrar"><i data-lucide="user-plus"></i> Registrar miembro</button>
-          <button class="btn btn-claro" data-goto="carnets"><i data-lucide="id-card"></i> Generar carnets</button>
-        </div>
+      </div>
+
+      <!-- Accesos directos: lo que se hace a diario, explicado en palabras sencillas -->
+      <h2 class="inicio-titulo">¿Qué quieres hacer?</h2>
+      <div class="accesos">
+        <button class="acceso" data-goto="registrar">
+          <span class="acceso-ico ai-azul"><i data-lucide="user-plus"></i></span>
+          <span class="acceso-txt"><b>Registrar a alguien</b><small>Sube la foto de su planilla y el sistema copia los datos</small></span>
+        </button>
+        <button class="acceso" data-goto="miembros">
+          <span class="acceso-ico ai-verde"><i data-lucide="users"></i></span>
+          <span class="acceso-txt"><b>Ver los miembros</b><small>Busca, revisa o corrige los datos de cualquier persona</small></span>
+        </button>
+        <button class="acceso" data-goto="carnets">
+          <span class="acceso-ico ai-amarillo"><i data-lucide="id-card"></i></span>
+          <span class="acceso-txt"><b>Hacer carnets</b><small>Elige a las personas, el diseño, y descarga o imprime</small></span>
+        </button>
+        <button class="acceso" data-goto="equipos">
+          <span class="acceso-ico ai-marino"><i data-lucide="wheat"></i></span>
+          <span class="acceso-txt"><b>Equipos de cosecha</b><small>Líderes y colaboradores de cada equipo</small></span>
+        </button>
       </div>
 
       <div class="inicio-grid">
@@ -127,7 +161,8 @@
 
         <div class="inicio-lado">
           <div class="panel">
-            <div class="panel-head"><h2>Cumpleaños de <span id="mesActual">este mes</span></h2></div>
+            <div class="panel-head"><h2>Cumpleaños de <span id="mesActual">este mes</span></h2>
+              <button class="btn btn-link hidden" id="btnCumpleTodos">Ver todos</button></div>
             <div id="cumpleanos" class="mini-list"></div>
           </div>
           <div class="panel">
@@ -440,28 +475,24 @@
       <header class="page-head">
         <div>
           <h1>Carnets</h1>
-          <p class="subtitle">Selecciona los miembros y genera sus carnets en lote</p>
-        </div>
-        <div class="head-actions">
-          <button class="btn btn-green" id="btnPrintCards" disabled><i data-lucide="printer"></i> Imprimir / PDF</button>
-          <button class="btn btn-primary" id="btnDownloadPNG" disabled><i data-lucide="download"></i> Descargar PNG</button>
-          <button class="btn btn-ghost" id="btnCanva"><i data-lucide="palette"></i> Exportar para Canva</button>
+          <p class="subtitle">Marca a las personas, elige el diseño y luego imprime o descarga</p>
         </div>
       </header>
 
       <div class="carnet-layout">
         <div class="panel">
           <div class="panel-head">
-            <h2>Miembros</h2>
-            <label class="check-all"><input type="checkbox" id="checkAll"> Seleccionar todos</label>
+            <h2><span class="paso">1</span> Marca a las personas</h2>
+            <label class="check-all"><input type="checkbox" id="checkAll"> Marcar todos</label>
           </div>
-          <input type="search" id="carnetSearch" class="list-filter" placeholder="Filtrar miembros…">
+          <input type="search" id="carnetSearch" class="list-filter" placeholder="Buscar por nombre o cédula…">
+          <p class="carnet-sel" id="carnetSel">Nadie marcado todavía.</p>
           <div id="carnetMemberList" class="carnet-member-list"></div>
         </div>
 
         <div class="panel carnet-preview-panel">
           <div class="panel-head">
-            <h2>Vista previa</h2>
+            <h2><span class="paso">2</span> Elige el diseño</h2>
             <label class="check-all"><input type="checkbox" id="checkQR"> QR de verificación</label>
           </div>
           <div class="modelo-picker" id="modeloPicker">
@@ -497,6 +528,14 @@
           </div>
           <div id="carnetPreview" class="carnet-preview">
             <p class="empty-msg">Selecciona un miembro para ver su carnet</p>
+          </div>
+          <div class="paso3">
+            <h2><span class="paso">3</span> Imprime o descarga</h2>
+            <div class="paso3-btns">
+              <button class="btn btn-green" id="btnPrintCards" disabled><i data-lucide="printer"></i> Imprimir / PDF</button>
+              <button class="btn btn-primary" id="btnDownloadPNG" disabled><i data-lucide="download"></i> Descargar PNG</button>
+              <button class="btn btn-ghost" id="btnCanva"><i data-lucide="palette"></i> Exportar para Canva</button>
+            </div>
           </div>
         </div>
       </div>

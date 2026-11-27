@@ -528,17 +528,23 @@ $$('[data-goto]').forEach(b => b.addEventListener('click', () => goTab(b.dataset
 function renderDashboard() {
   $('#anioInicio').textContent = settings.anio;
   $('#resumenAnio').textContent = settings.anio;
-  const total = MEMBERS.length;
-  const conFoto = MEMBERS.filter(m => m.foto).length;
-  $('#statTotal').textContent = total;
+  const now = new Date();
+  const hora = now.getHours();
+  $('#saludo').textContent = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
+  const fecha = now.toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  $('#fechaHoy').textContent = fecha.charAt(0).toUpperCase() + fecha.slice(1);
+  // Cuentas sobre los miembros activos: son los que reciben carnet este año
+  const activos = MEMBERS.filter(m => m.estado !== 'Inactivo');
+  const total = activos.length;
+  const conFoto = activos.filter(m => m.foto).length;
   $('#statTotal2').textContent = total;
-  $('#statActivos').textContent = MEMBERS.filter(m => m.estado !== 'Inactivo').length;
+  $('#statActivos').textContent = total;
+  $('#statEquipos').textContent = EQUIPOS.reduce((s, e) => s + (e.integrantes || []).length, 0);
   $('#statFoto').textContent = conFoto;
-  $('#statFuncion').textContent = MEMBERS.filter(m => funcionMostrada(m)).length;
+  $('#statFuncion').textContent = activos.filter(m => funcionMostrada(m)).length;
   const pct = total ? Math.round(conFoto / total * 100) : 0;
   $('#statPct').textContent = pct + '%';
   $('#barraFoto').style.width = pct + '%';
-  const now = new Date();
   $('#statMes').textContent = MEMBERS.filter(m => {
     if (!m.fechaRegistro) return false;
     const d = new Date(m.fechaRegistro);
@@ -585,14 +591,43 @@ function renderCumpleanos(now) {
     .map(m => ({ m, f: diaMesNacimiento(m.fechaNacimiento) }))
     .filter(x => x.f && x.f.mes === now.getMonth() + 1)
     .sort((a, b) => a.f.dia - b.f.dia);
-  $('#cumpleanos').innerHTML = lista.length ? lista.map(({ m, f }) => `
-    <div class="mini-item ${f.dia === hoy ? 'hoy' : ''} ${f.dia < hoy ? 'pasado' : ''}" data-id="${m.id}">
+  // Primero los de hoy y los que vienen; los que ya pasaron, al final.
+  // Se muestran 6 como máximo: el resto, con "Ver todos".
+  const proximos = lista.filter(x => x.f.dia >= hoy);
+  const pasados = lista.filter(x => x.f.dia < hoy);
+  const visibles = [...proximos, ...pasados].slice(0, 6);
+  $('#btnCumpleTodos').classList.toggle('hidden', lista.length <= visibles.length);
+  $('#btnCumpleTodos').textContent = `Ver los ${lista.length}`;
+  $('#cumpleanos').innerHTML = visibles.length ? visibles.map(({ m, f }) => `
+    <div class="mini-item ${f.dia === hoy ? 'hoy' : ''} ${f.dia < hoy ? 'pasado' : ''}" data-id="${m.id}" title="Ver ficha">
       <span class="mini-dia">${f.dia}</span>
       <span class="mini-nombre">${esc(m.nombres)}</span>
-      ${f.dia === hoy ? '<span class="mini-tag">Hoy</span>' : ''}
+      ${f.dia === hoy ? '<span class="mini-tag">¡Hoy!</span>' : ''}
     </div>`).join('')
     : '<p class="mini-vacio">Nadie cumple años este mes.</p>';
 }
+
+/* "Ver todos" los cumpleaños: abre Miembros filtrado por el mes actual */
+$('#btnCumpleTodos').addEventListener('click', () => {
+  $('#btnLimpiarFiltros').click();
+  FILTROS.mesCumple = String(new Date().getMonth() + 1);
+  $('#fMesCumple').value = FILTROS.mesCumple;
+  if ($('#fMesCumple')._rebuild) $('#fMesCumple')._rebuild();
+  $('#filtrosAvanzados').classList.remove('hidden');
+  goTab('miembros');
+  renderMembersTable();
+});
+
+/* Buscador de Inicio: lleva a Miembros con la búsqueda ya escrita */
+$('#buscarRapido').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = $('#buscarRapidoInput').value.trim();
+  $('#btnLimpiarFiltros').click(); // que ningún filtro viejo esconda el resultado
+  $('#searchInput').value = q;
+  $('#buscarRapidoInput').value = '';
+  goTab('miembros');
+  $('#searchInput').focus();
+});
 
 /* Miembros a los que les falta algo que el carnet o la secretaría necesitan */
 function renderPendientesDatos() {
@@ -1949,7 +1984,7 @@ function renderMembersTable() {
       <td>
         ${m.estado === 'Inactivo'
           ? '<span class="badge badge-inactivo">Inactivo</span>'
-          : '<span class="badge badge-activo">Activo</span>'}
+          : (m.renovado === false ? '' : '<span class="estado-ok">Activo</span>')}
         ${m.renovado === false
           ? '<button class="badge-renovar" data-act="renovar" title="Clic cuando la persona renueve">Por renovar</button>'
           : ''}
@@ -2010,14 +2045,19 @@ $('#membersTbody').addEventListener('click', async (e) => {
 /* --- Ficha del miembro (vista rápida) --- */
 let viewingId = null;
 
-const VIEW_FIELDS = [
-  ['ci', 'C.I.'], ['telefono', 'Teléfono'], ['fechaNacimiento', 'Fecha de nacimiento'],
-  ['lugarNacimiento', 'Lugar de nacimiento'], ['estadoCivil', 'Estado civil'], ['correo', 'Correo'],
-  ['direccion', 'Dirección'], ['ocupacion', 'Ocupación'], ['profesion', 'Profesión'],
-  ['esposo', 'Esposo(a)'], ['hijos', 'Hijos(as)'], ['padres', 'Padres'],
-  ['viveConPadres', '¿Vive con sus padres?'], ['viveConEsposoHijos', '¿Vive con esposo(a) e hijos?'],
-  ['recibioCristo', 'Recibió al Señor'], ['bautizo', 'Bautizo'],
-  ['tiempoConfraternidad', 'Tiempo en la Confraternidad']
+/* Datos de la ficha agrupados como en la planilla. Solo se muestran los que
+   tienen contenido: así la ficha se lee de un vistazo, sin filas de "—". */
+const VIEW_GRUPOS = [
+  ['Datos personales', [
+    ['ci', 'Cédula'], ['telefono', 'Teléfono'], ['fechaNacimiento', 'Fecha de nacimiento'],
+    ['lugarNacimiento', 'Lugar de nacimiento'], ['estadoCivil', 'Estado civil'], ['correo', 'Correo'],
+    ['direccion', 'Dirección'], ['ocupacion', 'Ocupación'], ['profesion', 'Profesión']]],
+  ['Familia', [
+    ['esposo', 'Esposo(a)'], ['hijos', 'Hijos(as)'], ['padres', 'Padres'],
+    ['viveConPadres', '¿Vive con sus padres?'], ['viveConEsposoHijos', '¿Vive con esposo(a) e hijos?']]],
+  ['Fe y servicio', [
+    ['recibioCristo', 'Recibió al Señor'], ['bautizo', 'Bautizo'],
+    ['tiempoConfraternidad', 'Tiempo en la Confraternidad']]]
 ];
 
 function openViewModal(m) {
@@ -2025,16 +2065,29 @@ function openViewModal(m) {
   const foto = m.foto
     ? `<img src="${m.foto}" alt="">`
     : `<span>${esc(initials(m.nombres))}</span>`;
-  const items = VIEW_FIELDS.map(([key, label]) => {
-    let v = m[key] || '—';
-    if (key === 'ci') v = fmtCI(m.ci) || '—';
-    if (key === 'telefono') v = fmtTel(m.telefono) || '—';
-    return `
-    <div class="detail-item">
-      <span class="detail-label">${label}</span>
-      <span class="detail-value">${esc(v)}</span>
-    </div>`;
+  const valor = (key) => {
+    if (key === 'ci') return fmtCI(m.ci);
+    if (key === 'telefono') return fmtTel(m.telefono);
+    return String(m[key] || '').trim();
+  };
+  const items = VIEW_GRUPOS.map(([titulo, campos]) => {
+    const llenos = campos.filter(([k]) => valor(k));
+    if (!llenos.length) return '';
+    return `<h3 class="detail-sec">${titulo}</h3>
+      <div class="detail-grid">${llenos.map(([k, label]) => `
+        <div class="detail-item">
+          <span class="detail-label">${label}</span>
+          <span class="detail-value">${esc(valor(k))}</span>
+        </div>`).join('')}</div>`;
   }).join('');
+  // Lo que le falta para el carnet o la secretaría, en lenguaje sencillo
+  const faltan = [
+    !m.foto && 'foto', !valor('ci') && 'cédula', !valor('telefono') && 'teléfono',
+    !valor('fechaNacimiento') && 'fecha de nacimiento'
+  ].filter(Boolean);
+  const aviso = faltan.length
+    ? `<div class="view-falta"><i data-lucide="circle-alert"></i><span>Le falta: <b>${faltan.join(', ')}</b>. Puedes completarlo con <b>Editar</b>.</span></div>`
+    : '';
   $('#viewBody').innerHTML = `
     <div class="view-layout">
       <div class="view-left">
@@ -2050,7 +2103,8 @@ function openViewModal(m) {
             <div class="view-date">Registrado: ${fmtDate(m.fechaRegistro)}</div>
           </div>
         </div>
-        <div class="detail-grid">${items}</div>
+        ${aviso}
+        ${items || '<p class="mini-vacio">Esta ficha todavía no tiene más datos.</p>'}
         <div id="viewHist" class="view-hist"></div>
       </div>
       <div class="view-carnet">${carnetHTML(m)}</div>
@@ -3053,7 +3107,12 @@ function renderCarnetPreview() {
   const sel = selectedMembers();
   const box = $('#carnetPreview');
   if (!sel.length) {
-    box.innerHTML = '<p class="empty-msg">Selecciona un miembro para ver su carnet</p>';
+    // Sin nadie marcado se muestra un ejemplo, para poder elegir el diseño de una vez
+    const ej = MEMBERS.find(m => m.foto && m.estado !== 'Inactivo') || MEMBERS[0];
+    box.innerHTML = ej
+      ? `<p class="carnet-ejemplo">Ejemplo con ${esc(ej.nombres)}</p>${carnetHTML(ej)}`
+      : '<p class="empty-msg">Cuando registres miembros, aquí verás su carnet</p>';
+    if (ej && diseno.activo) pintarDiseno();
     return;
   }
   box.innerHTML = carnetHTML(sel[sel.length - 1]);
@@ -3062,6 +3121,10 @@ function renderCarnetPreview() {
 
 function updateCarnetButtons() {
   const n = selectedIds.size;
+  $('#carnetSel').innerHTML = n
+    ? `<b>${n}</b> persona${n === 1 ? '' : 's'} marcada${n === 1 ? '' : 's'} para imprimir o descargar`
+    : 'Nadie marcado todavía. Marca la casilla de cada persona.';
+  $('#carnetSel').classList.toggle('con-sel', n > 0);
   $('#btnPrintCards').disabled = !n;
   $('#btnDownloadPNG').disabled = !n;
   $('#btnPrintCards').innerHTML = `<i data-lucide="printer"></i> Imprimir / PDF${n ? ` (${n})` : ''}`;
@@ -3459,7 +3522,7 @@ const HIST_PAGINA = 50;
 const hist = { filas: [], hayMas: false, cargando: false, pedido: 0 };
 
 const ETIQUETAS_CAMPO = Object.fromEntries([
-  ...VIEW_FIELDS,
+  ...VIEW_GRUPOS.flatMap(([, campos]) => campos),
   ['nombres', 'Nombre'], ['nombreCarnet', 'Nombre en el carnet'], ['funcion', 'Función'], ['foto', 'Foto'], ['estado', 'Estado'],
   ['renovado', 'Renovación'], ['fechaRegistro', 'Fecha de registro'], ['seedKey', 'Clave de importación']
 ]);
@@ -4574,7 +4637,7 @@ async function importSeeds() {
 
 /* Esqueleto de carga: se muestra mientras bajan los datos la primera vez */
 function mostrarSkeleton() {
-  ['#statTotal', '#statActivos', '#statFoto', '#statFuncion', '#statMes']
+  ['#statActivos', '#statEquipos', '#statFoto', '#statFuncion', '#statMes']
     .forEach(s => { $(s).innerHTML = '<span class="sk sk-num"></span>'; });
   $('#recientes').innerHTML = Array.from({ length: 4 }, () => `
     <div class="recent-item">

@@ -4,6 +4,28 @@ Cambios del Sistema de Membresía de la Confraternidad Cristiana Nueva Jerusalé
 del más reciente al más antiguo. El registro de quién cambió qué dato (miembros y
 equipos) vive dentro de la app, en la sección **Historial**.
 
+## 2026-11-27
+
+### Cambiado
+- **Inicio más claro**: saludo con la fecha, buscador de personas en la parte de
+  arriba, accesos grandes a lo que se hace a diario (registrar, ver miembros,
+  hacer carnets, equipos) y cifras que no se repiten (activos, en equipos de
+  cosecha, con función, nuevos del mes).
+- **Cumpleaños**: primero los de hoy y los próximos, seis como máximo, con
+  "Ver los N" para abrir Miembros filtrado por el mes. Sin barra de
+  desplazamiento interna.
+- **Ficha del miembro**: datos agrupados (personales, familia, fe y servicio),
+  sin campos vacíos, con un aviso de lo que le falta (foto, cédula, teléfono,
+  fecha de nacimiento).
+- **Miembros**: "Activo" deja de ser una insignia en cada fila; solo resaltan
+  Inactivo y Por renovar.
+- **Carnets en tres pasos numerados**: 1 marcar personas, 2 elegir diseño,
+  3 imprimir o descargar. Sin nadie marcado se ve un carnet de ejemplo.
+- **Menú**: Carnets antes que Equipos y sin el lema repetido. En teléfonos y
+  tabletas las secciones van en una barra fija abajo.
+- Si ocurre un error inesperado se muestra un aviso amable con botón para
+  recargar, en lugar del texto técnico en rojo.
+
 ## 2026-10-28
 
 ### Agregado
