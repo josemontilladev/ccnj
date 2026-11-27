@@ -101,4 +101,15 @@ Restaurar un respaldo JSON tampoco duplica: los miembros que ya existen se actua
 
 `.vercelignore` excluye del sitio `supabase.sql`, los scripts locales y la carpeta `electron/`.
 
-La carpeta `electron/` genera la versión de escritorio (instalador Windows) con `empaquetar-app.bat`.
+## Programa de escritorio (Windows)
+
+`empaquetar-app.bat` genera en `electron/dist/` un instalador y una versión portable (.exe).
+Es la misma app con la misma base de datos en la nube (mismas cuentas). Sirve como
+alternativa si el sitio web no está disponible:
+
+- Las librerías van dentro del programa (`electron/preparar.js` las descarga al empaquetar),
+  así que abre sin internet. Tras iniciar sesión una vez, muestra la copia local de los datos
+  y guarda los cambios hechos sin conexión hasta que vuelve la red.
+- La lectura de planillas con IA se reenvía al servidor publicado en Vercel
+  (`SERVIDOR_API` en `electron/main.js`).
+- Para probarlo sin empaquetar: `cd electron && npm install && npm start`.

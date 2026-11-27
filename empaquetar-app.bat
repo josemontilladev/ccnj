@@ -1,11 +1,12 @@
 @echo off
-title Empaquetar Membresia CFNJ (instalador de Windows)
+title Empaquetar Membresia CFNJ (programa de Windows)
 echo ============================================================
-echo   Genera el instalador de Windows (.exe) con Electron
+echo   Genera el programa de escritorio (Electron) con la version
+echo   actual de la app: instalador y version portable (.exe).
 echo   Requiere Node.js e internet la primera vez.
 echo ============================================================
 echo.
-cd /d "%~dp0"
+cd /d "%~dp0electron"
 
 where npm >nul 2>nul
 if errorlevel 1 (
@@ -14,21 +15,17 @@ if errorlevel 1 (
   exit /b 1
 )
 
-echo [1/3] Copiando archivos de la aplicacion...
-if not exist "electron\app" mkdir "electron\app"
-for %%f in (index.html app.js styles.css datos.js fotos.js assets.js planillas_extra.js logo.png favicon.png) do copy /y "%%f" "electron\app\" >nul
-if not exist "electron\build" mkdir "electron\build"
-copy /y "favicon.ico" "electron\build\icon.ico" >nul
-
-echo [2/3] Instalando herramientas (solo la primera vez)...
-cd electron
+echo [1/2] Instalando herramientas (solo la primera vez)...
 call npm install
 if errorlevel 1 ( echo Fallo npm install & pause & exit /b 1 )
 
-echo [3/3] Generando el instalador...
+echo [2/2] Preparando la app y generando los ejecutables...
 call npm run dist
 if errorlevel 1 ( echo Fallo la generacion & pause & exit /b 1 )
 
 echo.
-echo LISTO. El instalador esta en la carpeta electron\dist
+echo LISTO. En la carpeta electron\dist estan:
+echo   - Membresia-CFNJ-instalador.exe  (instala y crea acceso directo)
+echo   - Membresia-CFNJ-portable.exe    (se abre sin instalar)
+start "" "%~dp0electron\dist"
 pause

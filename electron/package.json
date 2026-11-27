@@ -1,18 +1,18 @@
 {
   "name": "membresia-cfnj",
   "productName": "Membresía CFNJ",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Sistema de Membresía — Confraternidad Cristiana Nueva Jerusalén",
   "author": "Confraternidad Cristiana Nueva Jerusalén",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
-    "dist": "electron-builder --win nsis",
-    "dist-mac": "electron-builder --mac dmg"
+    "preparar": "node preparar.js",
+    "start": "node preparar.js && electron .",
+    "dist": "node preparar.js && electron-builder --win nsis portable"
   },
   "devDependencies": {
-    "electron": "latest",
-    "electron-builder": "latest"
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8"
   },
   "build": {
     "appId": "org.cfnj.membresia",
@@ -24,16 +24,22 @@
     ],
     "win": {
       "icon": "build/icon.ico",
-      "target": "nsis"
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "portable": {
+      "artifactName": "Membresia-CFNJ-portable.exe"
     },
     "nsis": {
       "oneClick": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Membresía CFNJ"
-    },
-    "mac": {
-      "icon": "build/icon.icns",
-      "category": "public.app-category.productivity"
+      "shortcutName": "Membresía CFNJ",
+      "artifactName": "Membresia-CFNJ-instalador.exe"
     }
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
   }
 }
