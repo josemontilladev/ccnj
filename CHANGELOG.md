@@ -35,15 +35,14 @@ equipos) vive dentro de la app, en la sección **Historial**.
 - Ficha: si la persona no tiene foto, el botón dice "Subir foto" y abre el
   editor con la imagen elegida.
 
+- Si ocurre un error inesperado se muestra un aviso amable con botón para
+  recargar, en lugar del texto técnico en rojo.
+
 ### Corregido
 - El editor de fotos abierto desde la ficha quedaba detrás de ella y no se
   podía guardar.
 - Al restaurar un respaldo en modo local se perdían equipos (varios recibían
   el mismo identificador).
-
-### Cambiado (continuación)
-- Si ocurre un error inesperado se muestra un aviso amable con botón para
-  recargar, en lugar del texto técnico en rojo.
 
 ## 2026-10-28
 
