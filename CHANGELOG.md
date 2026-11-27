@@ -23,6 +23,12 @@ equipos) vive dentro de la app, en la sección **Historial**.
   3 imprimir o descargar. Sin nadie marcado se ve un carnet de ejemplo.
 - **Menú**: Carnets antes que Equipos y sin el lema repetido. En teléfonos y
   tabletas las secciones van en una barra fija abajo.
+- **Estilo más moderno y sencillo**: colores neutros y claros, sin el azul
+  marino oscuro; el resumen de Inicio es una tarjeta blanca; "Líder" va en
+  amarillo y "Colaborador" en azul suave; bordes finos y menos sombras.
+- **Registrar** explica el proceso en tres pasos.
+- En el Historial, los cambios hechos por cargas automáticas aparecen como
+  "Ajuste automático".
 - Si ocurre un error inesperado se muestra un aviso amable con botón para
   recargar, en lugar del texto técnico en rojo.
 

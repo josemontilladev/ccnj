@@ -3527,7 +3527,8 @@ const ETIQUETAS_CAMPO = Object.fromEntries([
   ['renovado', 'Renovación'], ['fechaRegistro', 'Fecha de registro'], ['seedKey', 'Clave de importación']
 ]);
 
-const quienHizo = (u) => !u ? 'Alguien' : u.includes('@') ? u.split('@')[0] : u;
+// Los cambios hechos por scripts de carga (su nombre lleva "(Claude)") se muestran como automáticos
+const quienHizo = (u) => !u ? 'Alguien' : /\(claude\)/i.test(u) ? 'Ajuste automático' : u.includes('@') ? u.split('@')[0] : u;
 const fmtHora = (iso) => new Date(iso).toLocaleTimeString('es-VE', { hour: 'numeric', minute: '2-digit' });
 function fmtDia(iso) {
   const d = new Date(iso), hoy = new Date();
